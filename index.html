@@ -1,0 +1,571 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  BookOpen, Clock, Award, BarChart2, Settings, FileText, 
+  CheckCircle, User, Download, Plus, Brain, Image as ImageIcon, 
+  Menu, X, ChevronRight, Calculator, Shuffle 
+} from 'lucide-react';
+
+// --- MOCK DATA & CONFIG ---
+const QUOTES = [
+  "Dreams don't work unless you do.",
+  "Your only limit is your mind.",
+  "Push yourself, because no one else is going to do it for you.",
+  "Success doesn't just find you. You have to go out and get it.",
+  "The harder you work for something, the greater you'll feel when you achieve it."
+];
+
+const SUBJECTS = [
+  { id: 'phy', name: 'Physics', color: 'bg-blue-100 text-blue-800' },
+  { id: 'chem', name: 'Chemistry', color: 'bg-yellow-100 text-yellow-800' },
+  { id: 'bio', name: 'Biology', color: 'bg-green-100 text-green-800' }
+];
+
+const QUESTION_TYPES = [
+  { id: 'mcq', label: 'Standard MCQ' },
+  { id: 'stmt', label: 'Statement Based' },
+  { id: 'match', label: 'Match the Column' },
+  { id: 'ar', label: 'Assertion Reason' },
+  { id: 'deep', label: 'Deep Thinking' },
+  { id: 'mix', label: 'Mixed Mode' }
+];
+
+// Mock NCERT Questions for Demo
+const MOCK_QUESTIONS = [
+  {
+    id: 1,
+    subject: 'bio',
+    type: 'stmt',
+    text: { en: "Consider the following statements regarding Cell Cycle:", hi: "कोशिका चक्र के संबंध में निम्नलिखित कथनों पर विचार करें:" },
+    statements: [
+      { en: "DNA replication occurs in S-phase.", hi: "DNA प्रतिकृति S-चरण में होती है।" },
+      { en: "Centriole duplicates in G2 phase.", hi: "G2 चरण में सेंट्रीओल डुप्लिकेट होता है।" }
+    ],
+    options: ["Only I is correct", "Only II is correct", "Both are correct", "Both are incorrect"],
+    correct: 0
+  },
+  {
+    id: 2,
+    subject: 'phy',
+    type: 'ar',
+    text: { en: "Assertion-Reason:", hi: "अभिकथन-कारण:" },
+    assertion: { en: "Electric field inside a conductor is zero.", hi: "एक कंडक्टर के अंदर विद्युत क्षेत्र शून्य होता है।" },
+    reason: { en: "Charges reside on the surface of a conductor.", hi: "आवेश एक कंडक्टर की सतह पर रहते हैं।" },
+    options: ["Both A and R are true and R is correct explanation of A", "Both A and R are true but R is NOT correct explanation", "A is true but R is false", "A is false but R is true"],
+    correct: 0
+  },
+  {
+    id: 3,
+    subject: 'chem',
+    type: 'match',
+    text: { en: "Match the following compounds with shapes:", hi: "निम्नलिखित यौगिकों को आकृतियों के साथ मिलाएं:" },
+    colA: ["NH3", "H2O", "CH4", "SF6"],
+    colB: ["Tetrahedral", "Pyramidal", "Octahedral", "Bent"],
+    options: ["A-2, B-4, C-1, D-3", "A-1, B-2, C-3, D-4", "A-3, B-1, C-2, D-4", "A-2, B-1, C-4, D-3"],
+    correct: 0
+  }
+];
+
+export default function NEETPrepApp() {
+  const [view, setView] = useState('auth'); // auth, dashboard, setup, test, result, pdf, creator
+  const [user, setUser] = useState(null);
+  const [lang, setLang] = useState('en'); // 'en' or 'hi'
+  const [timeLeft, setTimeLeft] = useState({});
+  const [activeQuote, setActiveQuote] = useState(0);
+  const [config, setConfig] = useState({ subject: '', topic: '', count: 10, time: 15, type: 'mix' });
+  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [score, setScore] = useState(0);
+
+  // --- LOGIC: Countdown Timer ---
+  useEffect(() => {
+    const targetDate = new Date('2026-05-03T00:00:00');
+    
+    const timer = setInterval(() => {
+      const now = new Date();
+      const diff = targetDate - now;
+
+      if (diff > 0) {
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const minutes = Math.floor((diff / 1000 / 60) % 60);
+        const seconds = Math.floor((diff / 1000) % 60);
+        setTimeLeft({ days, hours, minutes, seconds });
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  // --- LOGIC: Quote Ticker ---
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setActiveQuote((prev) => (prev + 1) % QUOTES.length);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // --- LOGIC: Authentication ---
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setUser({ name: "Pradeep Singh", role: "admin" });
+    setView('dashboard');
+  };
+
+  // --- COMPONENTS ---
+
+  const Header = () => (
+    <div className="bg-slate-900 text-white shadow-md">
+      {/* Marquee Quote */}
+      <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-xs py-1 overflow-hidden whitespace-nowrap">
+        <div className="animate-marquee inline-block px-4 font-medium tracking-wide">
+          ✨ {QUOTES[activeQuote]} ✨
+        </div>
+      </div>
+      
+      {/* Main Nav */}
+      <div className="container mx-auto px-4 py-3 flex justify-between items-center">
+        <div className="flex items-center space-x-2">
+          <BookOpen className="text-yellow-400" />
+          <div>
+            <h1 className="font-bold text-lg leading-tight">NEET Ranker</h1>
+            <p className="text-[10px] text-gray-400">By Pradeep Singh</p>
+          </div>
+        </div>
+        <div className="flex items-center space-x-4">
+           <button onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} className="bg-slate-700 px-2 py-1 rounded text-xs font-bold border border-slate-600">
+             {lang === 'en' ? 'हिंदी' : 'ENG'}
+           </button>
+           {user && (
+             <div className="flex items-center space-x-2">
+               <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center font-bold">P</div>
+             </div>
+           )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const Dashboard = () => (
+    <div className="p-4 space-y-6 pb-20">
+      {/* Countdown Card */}
+      <div className="bg-slate-800 text-white p-6 rounded-2xl shadow-xl text-center relative overflow-hidden">
+        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-500 via-yellow-500 to-green-500"></div>
+        <h2 className="text-gray-300 text-sm uppercase tracking-widest mb-4">Time Remaining for NEET 2026</h2>
+        <div className="flex justify-center gap-4">
+          {['days', 'hours', 'minutes', 'seconds'].map((unit) => (
+            <div key={unit} className="flex flex-col items-center">
+              <span className="text-3xl md:text-5xl font-black font-mono">{timeLeft[unit] || 0}</span>
+              <span className="text-[10px] text-gray-400 uppercase">{unit}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-blue-300 font-mono">Target: May 3, 2026</p>
+      </div>
+
+      {/* Quick Action Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {SUBJECTS.map((sub) => (
+          <button 
+            key={sub.id}
+            onClick={() => { setConfig({...config, subject: sub.id}); setView('setup'); }}
+            className={`${sub.color} p-6 rounded-xl shadow-sm hover:shadow-md transition-all flex flex-col items-center justify-center space-y-2`}
+          >
+            <Brain className="w-8 h-8 opacity-80" />
+            <span className="font-bold text-lg">{sub.name}</span>
+          </button>
+        ))}
+        <button 
+          onClick={() => setView('creator')}
+          className="bg-purple-100 text-purple-800 p-6 rounded-xl shadow-sm flex flex-col items-center justify-center space-y-2"
+        >
+          <Plus className="w-8 h-8" />
+          <span className="font-bold">Creator Mode</span>
+        </button>
+      </div>
+
+      {/* Analytics Preview */}
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+        <h3 className="font-bold text-gray-800 mb-4 flex items-center">
+          <BarChart2 className="w-5 h-5 mr-2 text-blue-600" /> 
+          Your Progress
+        </h3>
+        <div className="space-y-4">
+          <div>
+            <div className="flex justify-between text-sm mb-1">
+              <span>Physics</span>
+              <span className="font-bold text-blue-600">65%</span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="bg-blue-600 h-2 rounded-full" style={{width: '65%'}}></div>
+            </div>
+          </div>
+          <div>
+            <div className="flex justify-between text-sm mb-1">
+              <span>Chemistry</span>
+              <span className="font-bold text-yellow-500">40%</span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="bg-yellow-500 h-2 rounded-full" style={{width: '40%'}}></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const TestSetup = () => (
+    <div className="max-w-2xl mx-auto p-4 bg-white min-h-screen">
+      <h2 className="text-2xl font-bold mb-6 text-slate-800">Test Configuration</h2>
+      
+      <div className="space-y-6">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Select Topic (NCERT)</label>
+          <select className="w-full p-3 border rounded-lg bg-gray-50">
+            <option>Class 11 - Kinematics</option>
+            <option>Class 12 - Electrostatics</option>
+            <option>Class 11 - Cell Cycle</option>
+            <option>Class 12 - Genetics</option>
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+           <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Question Type</label>
+              <select 
+                className="w-full p-3 border rounded-lg"
+                value={config.type}
+                onChange={(e) => setConfig({...config, type: e.target.value})}
+              >
+                {QUESTION_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+              </select>
+           </div>
+           <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Language</label>
+              <select 
+                className="w-full p-3 border rounded-lg"
+                value={lang}
+                onChange={(e) => setLang(e.target.value)}
+              >
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </select>
+           </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">No. of Questions</label>
+            <input type="number" value={config.count} onChange={(e) => setConfig({...config, count: e.target.value})} className="w-full p-3 border rounded-lg" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Time (Mins)</label>
+            <input type="number" value={config.time} onChange={(e) => setConfig({...config, time: e.target.value})} className="w-full p-3 border rounded-lg" />
+          </div>
+        </div>
+
+        <button 
+          onClick={() => setView('test')}
+          className="w-full py-4 bg-blue-600 text-white rounded-xl font-bold text-lg shadow-lg hover:bg-blue-700 transition"
+        >
+          Start Test
+        </button>
+        <button onClick={() => setView('dashboard')} className="w-full py-2 text-gray-500">Back</button>
+      </div>
+    </div>
+  );
+
+  const TestInterface = () => {
+    const q = MOCK_QUESTIONS[currentQuestion % MOCK_QUESTIONS.length];
+    
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col">
+        {/* Test Header */}
+        <div className="bg-white p-4 shadow-sm flex justify-between items-center sticky top-0 z-10">
+          <div className="font-mono font-bold text-red-600 flex items-center">
+            <Clock className="w-4 h-4 mr-1" /> 29:45
+          </div>
+          <div className="text-sm font-medium">Q {currentQuestion + 1} / {config.count}</div>
+          <button 
+            onClick={() => { setScore(Math.floor(Math.random() * 720)); setView('result'); }}
+            className="bg-green-600 text-white px-4 py-1 rounded text-sm hover:bg-green-700"
+          >
+            Submit
+          </button>
+        </div>
+
+        {/* Question Area */}
+        <div className="flex-1 p-4 max-w-3xl mx-auto w-full">
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-4">
+            <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded mb-2 inline-block uppercase">{q.type}</span>
+            <p className="text-lg font-serif text-gray-800 leading-relaxed mb-6">
+              {lang === 'en' ? q.text.en : q.text.hi}
+            </p>
+
+            {/* Special Render for Match Column */}
+            {q.type === 'match' && (
+              <div className="grid grid-cols-2 gap-8 mb-6 font-serif">
+                <div>
+                  {q.colA.map((item, i) => (
+                    <div key={i} className="p-2 border-b"><strong>{i+1}.</strong> {item}</div>
+                  ))}
+                </div>
+                <div>
+                   {q.colB.map((item, i) => (
+                    <div key={i} className="p-2 border-b"><strong>{String.fromCharCode(65+i)}.</strong> {item}</div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+             {/* Special Render for Statement */}
+             {q.type === 'stmt' && (
+              <div className="space-y-2 mb-6 font-serif bg-gray-50 p-4 rounded">
+                {q.statements.map((s, i) => (
+                   <div key={i}><strong>Statement {i+1}:</strong> {lang === 'en' ? s.en : s.hi}</div>
+                ))}
+              </div>
+            )}
+             
+             {/* Special Render for AR */}
+             {q.type === 'ar' && (
+               <div className="mb-6 space-y-3 font-serif bg-orange-50 p-4 rounded border-l-4 border-orange-400">
+                 <p><strong>Assertion (A):</strong> {lang === 'en' ? q.assertion.en : q.assertion.hi}</p>
+                 <p><strong>Reason (R):</strong> {lang === 'en' ? q.reason.en : q.reason.hi}</p>
+               </div>
+             )}
+
+            {/* Options */}
+            <div className="space-y-3">
+              {q.options.map((opt, i) => (
+                <button 
+                  key={i}
+                  className="w-full text-left p-4 rounded-lg border hover:bg-blue-50 hover:border-blue-300 transition flex items-center"
+                >
+                  <div className="w-6 h-6 rounded-full border border-gray-400 mr-3 flex items-center justify-center text-xs text-gray-500 font-bold">{String.fromCharCode(65+i)}</div>
+                  <span className="font-medium text-gray-700">{opt}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <div className="bg-white p-3 border-t flex justify-between max-w-3xl mx-auto w-full">
+           <button 
+             onClick={() => setCurrentQuestion(Math.max(0, currentQuestion - 1))}
+             disabled={currentQuestion === 0}
+             className="px-4 py-2 border rounded hover:bg-gray-100 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button 
+             onClick={() => setCurrentQuestion(currentQuestion + 1)}
+             className="px-4 py-2 bg-slate-800 text-white rounded hover:bg-slate-700"
+            >
+              Next <ChevronRight className="w-4 h-4 inline" />
+            </button>
+        </div>
+      </div>
+    );
+  };
+
+  const ResultView = () => (
+    <div className="p-4 flex flex-col items-center justify-center min-h-screen bg-slate-50">
+      <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
+        <Award className="w-16 h-16 text-yellow-500 mx-auto mb-4" />
+        <h2 className="text-2xl font-bold text-gray-800">Test Submitted!</h2>
+        <div className="text-6xl font-black text-blue-600 my-6">{score}<span className="text-xl text-gray-400">/720</span></div>
+        
+        <div className="grid grid-cols-3 gap-4 mb-8">
+           <div className="bg-green-50 p-2 rounded">
+             <div className="text-green-700 font-bold">92%</div>
+             <div className="text-xs text-gray-500">Accuracy</div>
+           </div>
+           <div className="bg-red-50 p-2 rounded">
+             <div className="text-red-700 font-bold">12</div>
+             <div className="text-xs text-gray-500">Incorrect</div>
+           </div>
+           <div className="bg-purple-50 p-2 rounded">
+             <div className="text-purple-700 font-bold">AIR 452</div>
+             <div className="text-xs text-gray-500">Predicted Rank</div>
+           </div>
+        </div>
+
+        <div className="flex space-x-3">
+          <button onClick={() => setView('dashboard')} className="flex-1 py-3 border rounded-xl font-bold hover:bg-gray-50">Home</button>
+          <button onClick={() => setView('pdf')} className="flex-1 py-3 bg-slate-800 text-white rounded-xl font-bold shadow-lg flex items-center justify-center gap-2">
+            <Download className="w-4 h-4" /> Download PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const PDFGenerator = () => (
+    <div className="min-h-screen bg-gray-500 p-8 overflow-auto flex justify-center">
+      {/* A4 Paper Simulation */}
+      <div className="bg-white w-[210mm] min-h-[297mm] shadow-2xl relative p-8 mx-auto box-border" style={{ fontFamily: '"Times New Roman", serif' }}>
+        
+        {/* Double Border */}
+        <div className="absolute inset-4 border-4 border-double border-slate-500 pointer-events-none"></div>
+
+        {/* Header */}
+        <div className="relative z-10 mb-8 border-b-2 border-black pb-4 text-center">
+           <h1 className="text-3xl font-bold uppercase tracking-wider mb-2">Pradeep Singh - NEET Prep</h1>
+           <div className="flex justify-between text-sm italic mt-2 px-4">
+             <span>Subject: {config.subject.toUpperCase() || 'PHYSICS'}</span>
+             <span>Topic: NCERT Comprehensive</span>
+             <span>Date: {new Date().toLocaleDateString()}</span>
+           </div>
+        </div>
+
+        {/* Content */}
+        <div className="relative z-10 space-y-6">
+           {MOCK_QUESTIONS.map((q, idx) => (
+             <div key={idx} className="mb-4 break-inside-avoid">
+               <div className="flex">
+                 <span className="font-bold mr-2">{idx + 1}.</span>
+                 <div className="flex-1">
+                    {/* Render Question Text */}
+                    <div className="mb-2 font-medium">
+                       {q.text.en} / {q.text.hi}
+                    </div>
+                    {/* Render specific types flatly for PDF */}
+                    {q.type === 'match' && (
+                      <div className="grid grid-cols-2 gap-4 text-sm mb-2 ml-4">
+                        <div>{q.colA.map((c, i) => <div key={i}>{i+1}. {c}</div>)}</div>
+                        <div>{q.colB.map((c, i) => <div key={i}>{String.fromCharCode(65+i)}. {c}</div>)}</div>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-x-8 gap-y-1 ml-4 text-sm">
+                       {q.options.map((opt, oIdx) => (
+                         <div key={oIdx}>({String.fromCharCode(65+oIdx)}) {opt}</div>
+                       ))}
+                    </div>
+                 </div>
+               </div>
+             </div>
+           ))}
+        </div>
+
+        {/* Footer */}
+        <div className="absolute bottom-6 left-0 w-full text-center text-xs text-gray-500">
+           www.neetprep-pradeep.com | "Dreams don't work unless you do"
+        </div>
+
+      </div>
+      
+      {/* Print Controls (Hidden in Print) */}
+      <div className="fixed bottom-8 right-8 flex flex-col gap-2 print:hidden">
+        <button 
+          onClick={() => window.print()} 
+          className="bg-blue-600 text-white p-4 rounded-full shadow-xl hover:bg-blue-700"
+        >
+          <Download className="w-6 h-6" />
+        </button>
+        <button 
+          onClick={() => setView('dashboard')} 
+          className="bg-gray-600 text-white p-4 rounded-full shadow-xl hover:bg-gray-700"
+        >
+          <X className="w-6 h-6" />
+        </button>
+      </div>
+
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          .min-h-screen.bg-gray-500 { background: white; padding: 0; }
+          .w-\\[210mm\\] { width: 100%; box-shadow: none; margin: 0; min-height: 100vh; }
+          .w-\\[210mm\\] * { visibility: visible; }
+          .fixed { display: none; }
+        }
+      `}</style>
+    </div>
+  );
+
+  const CreatorMode = () => (
+    <div className="p-4 max-w-2xl mx-auto">
+      <h2 className="text-2xl font-bold mb-4">Create New Question</h2>
+      <div className="bg-white p-6 rounded-xl shadow-sm space-y-4">
+        <div>
+          <label className="block text-sm font-medium mb-1">Question Type</label>
+          <div className="flex gap-2 flex-wrap">
+            {['MCQ', 'Theory (No Option)', 'Diagram Based'].map(t => (
+              <button key={t} className="px-3 py-1 border rounded hover:bg-gray-50 text-sm">{t}</button>
+            ))}
+          </div>
+        </div>
+        
+        <div>
+           <label className="block text-sm font-medium mb-1">Question Text (LaTeX supported)</label>
+           <textarea className="w-full border rounded-lg p-3 h-32" placeholder="Write question here..."></textarea>
+        </div>
+
+        <div className="border-dashed border-2 border-gray-300 rounded-lg p-8 text-center text-gray-400 cursor-pointer hover:bg-gray-50">
+           <ImageIcon className="mx-auto h-8 w-8 mb-2" />
+           <span className="text-sm">Upload Diagram / Image</span>
+        </div>
+
+        <div className="pt-4 flex gap-4">
+           <button onClick={() => setView('dashboard')} className="flex-1 py-2 border rounded-lg">Cancel</button>
+           <button onClick={() => setView('dashboard')} className="flex-1 py-2 bg-blue-600 text-white rounded-lg">Save Question</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const AuthView = () => (
+    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+      <div className="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-sm text-center">
+        <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-600">
+           <BookOpen className="w-8 h-8" />
+        </div>
+        <h1 className="text-2xl font-bold mb-1">NEET Ranker</h1>
+        <p className="text-gray-500 text-sm mb-6">Pradeep Singh's Prep Portal</p>
+        
+        <form onSubmit={handleLogin} className="space-y-4 text-left">
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Student ID</label>
+            <input type="text" placeholder="Enter ID" className="w-full p-3 border rounded-lg bg-gray-50" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Password</label>
+            <input type="password" placeholder="••••••••" className="w-full p-3 border rounded-lg bg-gray-50" />
+          </div>
+          <button className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 shadow-lg transition transform hover:scale-105">
+            Start Learning
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+
+  // --- MAIN RENDER SWITCH ---
+  if (view === 'auth') return <AuthView />;
+
+  return (
+    <div className="min-h-screen bg-slate-100 font-sans text-gray-900">
+      {view !== 'pdf' && <Header />}
+      
+      <main>
+        {view === 'dashboard' && <Dashboard />}
+        {view === 'setup' && <TestSetup />}
+        {view === 'test' && <TestInterface />}
+        {view === 'result' && <ResultView />}
+        {view === 'pdf' && <PDFGenerator />}
+        {view === 'creator' && <CreatorMode />}
+      </main>
+
+      {/* Mobile Nav Mock */}
+      {view === 'dashboard' && (
+        <div className="fixed bottom-0 left-0 w-full bg-white border-t py-3 flex justify-around text-gray-400 text-xs shadow-lg">
+          <div className="text-blue-600 flex flex-col items-center"><User className="w-5 h-5 mb-1" />Home</div>
+          <div className="flex flex-col items-center"><FileText className="w-5 h-5 mb-1" />Tests</div>
+          <div className="flex flex-col items-center"><Calculator className="w-5 h-5 mb-1" />Doubts</div>
+          <div className="flex flex-col items-center"><Settings className="w-5 h-5 mb-1" />Settings</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
